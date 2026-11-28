@@ -85,7 +85,7 @@ export default class BannerCommand extends Command {
       allowedMentions: {},
     });
 
-    // deleteReply goes through the interaction webhook, so it needs no channel perms.
+    // deleteReply uses the interaction webhook: no channel perms needed.
     setTimeout(() => interaction.deleteReply().catch(() => null), 60_000);
   }
 }

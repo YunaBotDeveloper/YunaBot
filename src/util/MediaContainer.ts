@@ -8,7 +8,7 @@ import {
 } from 'discord.js';
 import {EmbedColors} from './EmbedColors';
 
-/** Header, then one image + download button per [label, url], then a delete-at footer. */
+/** Header, one image + download button per [label, url], delete-at footer. */
 export function mediaContainer(
   title: string,
   media: [label: string, url: string][],

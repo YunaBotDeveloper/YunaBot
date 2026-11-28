@@ -162,9 +162,19 @@ export default class SlashCommandHandler extends Event {
     interaction: RepliableInteraction,
     message: string,
   ): Promise<void> {
-    if (interaction.replied || interaction.deferred) return;
+    if (interaction.replied) return;
 
     const emoji = await client.api.emojiAPI.getEmojiByName('ui_error');
+    if (interaction.deferred) {
+      // Replace the "thinking..." state; the edit itself may be what failed.
+      await interaction
+        .editReply({
+          components: [StatusContainer.failed(emoji, message)],
+          flags: [MessageFlags.IsComponentsV2],
+        })
+        .catch(e => logging.error(`Failed to report error: ${e}`));
+      return;
+    }
     await interaction.reply({
       components: [StatusContainer.failed(emoji, message)],
       flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2],
