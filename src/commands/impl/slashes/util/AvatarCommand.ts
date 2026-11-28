@@ -1,16 +1,10 @@
 import {
-  ButtonStyle,
   ChatInputCommandInteraction,
-  ContainerBuilder,
-  inlineCode,
   MessageFlags,
-  subtext,
-  time,
-  TimestampStyles,
   userMention,
 } from 'discord.js';
 import {Command} from '../../../Command';
-import {EmbedColors} from '../../../../util/EmbedColors';
+import {mediaContainer} from '../../../../util/MediaContainer';
 import Access from '../../../../instances/Access';
 
 export default class AvatarCommand extends Command {
@@ -32,92 +26,37 @@ export default class AvatarCommand extends Command {
 
     await interaction.deferReply();
 
-    const memberEmoji =
-      await Access.getClient().api.emojiAPI.getEmojiByName('ui_member');
+    const userEmoji =
+      await Access.getClient().api.emojiAPI.getEmojiByName('ui_user');
 
-    const targetUser = interaction.options.getUser('user') || interaction.user;
-    const targetMember = interaction.options.getUser('user')
+    const option = interaction.options.getUser('user');
+    const targetUser = option ?? interaction.user;
+    const targetMember = option
       ? interaction.options.getMember('user')
       : interaction.member;
 
-    const globalAvatar = targetUser.displayAvatarURL({
-      size: 4096,
-      extension: 'png',
-    });
+    const avatars: [string, string][] = [
+      [
+        'Global avatar',
+        targetUser.displayAvatarURL({size: 4096, extension: 'png'}),
+      ],
+    ];
+    const guildAvatar = targetMember?.avatarURL({size: 4096, extension: 'png'});
+    if (guildAvatar) avatars.push(['Server avatar', guildAvatar]);
 
-    const guildAvatar =
-      targetMember?.avatarURL({size: 4096, extension: 'png'}) ?? undefined;
-
-    const deleteAt = new Date(Date.now() + 60_000);
-
-    const avatarContainer = this.avatarContainer(
-      memberEmoji,
-      targetUser.id,
-      globalAvatar,
-      guildAvatar,
-      deleteAt,
-    );
-
-    const message = await interaction.editReply({
-      components: [avatarContainer],
+    await interaction.editReply({
+      components: [
+        mediaContainer(
+          `${userEmoji ?? '👤'} Avatar of ${userMention(targetUser.id)}`,
+          avatars,
+          new Date(Date.now() + 60_000),
+        ),
+      ],
       flags: [MessageFlags.IsComponentsV2],
       allowedMentions: {},
     });
 
-    setTimeout(() => message.delete().catch(() => null), 60_000);
-  }
-
-  private avatarContainer(
-    memberEmoji: string | undefined,
-    userId: string,
-    globalAvatar: string,
-    guildAvatar: string | undefined,
-    deleteAt: Date,
-  ): ContainerBuilder {
-    const avatars: [string, string][] = [['Global avatar', globalAvatar]];
-    if (guildAvatar) avatars.push(['Server avatar', guildAvatar]);
-
-    const container = new ContainerBuilder()
-      .setAccentColor(EmbedColors.random())
-      .addTextDisplayComponents(textDisplay =>
-        textDisplay.setContent(
-          `## ${memberEmoji ?? '👤'} Avatar of ${userMention(userId)}`,
-        ),
-      );
-
-    for (const [label, url] of avatars) {
-      container
-        .addSeparatorComponents(separator => separator)
-        .addTextDisplayComponents(textDisplay =>
-          textDisplay.setContent(`**Type:** ${inlineCode(label)}`),
-        )
-        .addMediaGalleryComponents(gallery =>
-          gallery.addItems(item => item.setURL(url)),
-        )
-        .addSectionComponents(section =>
-          section
-            .addTextDisplayComponents(textDisplay =>
-              textDisplay.setContent(
-                subtext(`Download ${label.toLowerCase()}`),
-              ),
-            )
-            .setButtonAccessory(button =>
-              button
-                .setLabel('Download')
-                .setStyle(ButtonStyle.Link)
-                .setURL(url),
-            ),
-        );
-    }
-
-    container
-      .addSeparatorComponents(separator => separator)
-      .addTextDisplayComponents(textDisplay =>
-        textDisplay.setContent(
-          subtext(`Deletes ${time(deleteAt, TimestampStyles.RelativeTime)}`),
-        ),
-      );
-
-    return container;
+    // deleteReply goes through the interaction webhook, so it needs no channel perms.
+    setTimeout(() => interaction.deleteReply().catch(() => null), 60_000);
   }
 }

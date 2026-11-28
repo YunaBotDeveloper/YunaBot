@@ -1,5 +1,14 @@
-import {ChatInputCommandInteraction} from 'discord.js';
+import {
+  ChatInputCommandInteraction,
+  DiscordAPIError,
+  MessageFlags,
+  RESTJSONErrorCodes,
+  userMention,
+} from 'discord.js';
 import {Command} from '../../../Command';
+import {StatusContainer} from '../../../../util/StatusContainer';
+import {mediaContainer} from '../../../../util/MediaContainer';
+import Access from '../../../../instances/Access';
 
 export default class BannerCommand extends Command {
   constructor() {
@@ -15,29 +24,68 @@ export default class BannerCommand extends Command {
     );
   }
 
-  async run(interaction: ChatInputCommandInteraction) {
+  async run(interaction: ChatInputCommandInteraction): Promise<void> {
     if (!interaction.inCachedGuild()) return;
 
     await interaction.deferReply();
 
-    const targetUser =
-      interaction.options.getUser('user')?.fetch(true) ||
-      interaction.user.fetch(true);
-    const targetMember = interaction.options.getUser('user')
+    const emojiAPI = Access.getClient().api.emojiAPI;
+    const option = interaction.options.getUser('user');
+    const member = option
       ? interaction.options.getMember('user')
       : interaction.member;
 
-    const globalBanner = targetUser.bannerURL({
-      size: 4096,
-      extension: 'png',
+    // Banners are only sent on a forced fetch, never in the cached user/member.
+    const [userEmoji, targetUser, targetMember] = await Promise.all([
+      emojiAPI.getEmojiByName('ui_user'),
+      (option ?? interaction.user).fetch(true),
+      member?.fetch(true).catch(error => {
+        // The member left the guild: fall back to the global banner only.
+        if (
+          error instanceof DiscordAPIError &&
+          error.code === RESTJSONErrorCodes.UnknownMember
+        ) {
+          return null;
+        }
+        throw error;
+      }),
+    ]);
+
+    const banners: [string, string][] = [];
+    const globalBanner = targetUser.bannerURL({size: 4096, extension: 'png'});
+    const guildBanner = targetMember?.bannerURL({size: 4096, extension: 'png'});
+    if (globalBanner) banners.push(['Global banner', globalBanner]);
+    if (guildBanner) banners.push(['Server banner', guildBanner]);
+
+    if (!banners.length) {
+      await interaction.editReply({
+        components: [
+          StatusContainer.failed(
+            await emojiAPI.getEmojiByName('ui_error'),
+            `${userMention(targetUser.id)} has no banner.`,
+          ),
+        ],
+        flags: [MessageFlags.IsComponentsV2],
+        allowedMentions: {},
+      });
+
+      setTimeout(() => interaction.deleteReply().catch(() => null), 5_000);
+      return;
+    }
+
+    await interaction.editReply({
+      components: [
+        mediaContainer(
+          `${userEmoji ?? '👤'} Banner of ${userMention(targetUser.id)}`,
+          banners,
+          new Date(Date.now() + 60_000),
+        ),
+      ],
+      flags: [MessageFlags.IsComponentsV2],
+      allowedMentions: {},
     });
 
-    const guildBanner =
-      targetMember?.displayBannerURL({
-        size: 4096,
-        extension: 'png',
-      }) ?? undefined;
-
-    const deleteAt = new Date(Date.now() + 60_000);
+    // deleteReply goes through the interaction webhook, so it needs no channel perms.
+    setTimeout(() => interaction.deleteReply().catch(() => null), 60_000);
   }
 }
