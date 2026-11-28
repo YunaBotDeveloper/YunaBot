@@ -1,8 +1,11 @@
 import {
   ChatInputCommandInteraction,
   DiscordAPIError,
+  GuildMember,
   MessageFlags,
+  RepliableInteraction,
   RESTJSONErrorCodes,
+  User,
   userMention,
 } from 'discord.js';
 import {Command} from '../../../Command';
@@ -27,65 +30,74 @@ export default class BannerCommand extends Command {
   async run(interaction: ChatInputCommandInteraction): Promise<void> {
     if (!interaction.inCachedGuild()) return;
 
-    await interaction.deferReply();
-
-    const emojiAPI = Access.getClient().api.emojiAPI;
     const option = interaction.options.getUser('user');
-    const member = option
-      ? interaction.options.getMember('user')
-      : interaction.member;
+    await showBanner(
+      interaction,
+      option ?? interaction.user,
+      option ? interaction.options.getMember('user') : interaction.member,
+    );
+  }
+}
 
-    // Banners are only sent on a forced fetch, never in the cached user/member.
-    const [userEmoji, targetUser, targetMember] = await Promise.all([
-      emojiAPI.getEmojiByName('ui_user'),
-      (option ?? interaction.user).fetch(true),
-      member?.fetch(true).catch(error => {
-        // The member left the guild: fall back to the global banner only.
-        if (
-          error instanceof DiscordAPIError &&
-          error.code === RESTJSONErrorCodes.UnknownMember
-        ) {
-          return null;
-        }
-        throw error;
-      }),
-    ]);
+export async function showBanner(
+  interaction: RepliableInteraction<'cached'>,
+  user: User,
+  member: GuildMember | null,
+): Promise<void> {
+  await interaction.deferReply();
 
-    const banners: [string, string][] = [];
-    const globalBanner = targetUser.bannerURL({size: 4096, extension: 'png'});
-    const guildBanner = targetMember?.bannerURL({size: 4096, extension: 'png'});
-    if (globalBanner) banners.push(['Global banner', globalBanner]);
-    if (guildBanner) banners.push(['Server banner', guildBanner]);
+  const emojiAPI = Access.getClient().api.emojiAPI;
 
-    if (!banners.length) {
-      await interaction.editReply({
-        components: [
-          StatusContainer.failed(
-            await emojiAPI.getEmojiByName('ui_error'),
-            `${userMention(targetUser.id)} has no banner.`,
-          ),
-        ],
-        flags: [MessageFlags.IsComponentsV2],
-        allowedMentions: {},
-      });
+  // Banners are only sent on a forced fetch, never in the cached user/member.
+  const [userEmoji, targetUser, targetMember] = await Promise.all([
+    emojiAPI.getEmojiByName('ui_user'),
+    user.fetch(true),
+    member?.fetch(true).catch(error => {
+      // The member left the guild: fall back to the global banner only.
+      if (
+        error instanceof DiscordAPIError &&
+        error.code === RESTJSONErrorCodes.UnknownMember
+      ) {
+        return null;
+      }
+      throw error;
+    }),
+  ]);
 
-      setTimeout(() => interaction.deleteReply().catch(() => null), 5_000);
-      return;
-    }
+  const banners: [string, string][] = [];
+  const globalBanner = targetUser.bannerURL({size: 4096, extension: 'png'});
+  const guildBanner = targetMember?.bannerURL({size: 4096, extension: 'png'});
+  if (globalBanner) banners.push(['Global banner', globalBanner]);
+  if (guildBanner) banners.push(['Server banner', guildBanner]);
 
+  if (!banners.length) {
     await interaction.editReply({
       components: [
-        mediaContainer(
-          `${userEmoji ?? '👤'} Banner of ${userMention(targetUser.id)}`,
-          banners,
-          new Date(Date.now() + 60_000),
+        StatusContainer.failed(
+          await emojiAPI.getEmojiByName('ui_error'),
+          `${userMention(targetUser.id)} has no banner.`,
         ),
       ],
       flags: [MessageFlags.IsComponentsV2],
       allowedMentions: {},
     });
 
-    // deleteReply uses the interaction webhook: no channel perms needed.
-    setTimeout(() => interaction.deleteReply().catch(() => null), 60_000);
+    setTimeout(() => interaction.deleteReply().catch(() => null), 5_000);
+    return;
   }
+
+  await interaction.editReply({
+    components: [
+      mediaContainer(
+        `${userEmoji ?? '👤'} Banner of ${userMention(targetUser.id)}`,
+        banners,
+        new Date(Date.now() + 60_000),
+      ),
+    ],
+    flags: [MessageFlags.IsComponentsV2],
+    allowedMentions: {},
+  });
+
+  // deleteReply uses the interaction webhook: no channel perms needed.
+  setTimeout(() => interaction.deleteReply().catch(() => null), 60_000);
 }
