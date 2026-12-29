@@ -3,7 +3,7 @@ import {
   ContextMenuCommandInteraction,
 } from 'discord.js';
 import {ContextMenuCommand} from '../../ContextMenuCommand';
-import {showBanner} from '../slashes/util/BannerCommand';
+import {showBanner} from '../../../util/ShowBanner';
 
 export default class BannerMenus extends ContextMenuCommand {
   constructor() {

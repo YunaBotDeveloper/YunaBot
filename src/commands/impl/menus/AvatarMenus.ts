@@ -3,7 +3,7 @@ import {
   ContextMenuCommandInteraction,
 } from 'discord.js';
 import {ContextMenuCommand} from '../../ContextMenuCommand';
-import {showAvatar} from '../slashes/util/AvatarCommand';
+import {showAvatar} from '../../../util/ShowAvatar';
 
 export default class AvatarMenus extends ContextMenuCommand {
   constructor() {
