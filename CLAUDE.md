@@ -39,7 +39,7 @@ Features are being rebuilt from scratch on top of the framework. So far there is
 - `CommandManager` walks `src/commands/impl/{slashes,menus}/{category}/`. The category folder name becomes `command.category` (slash commands only). A file's default export must be a class extending `Command` or `ContextMenuCommand`, and it is instantiated with no arguments. `impl/slashes/`, `impl/menus/` and `database/models/` contain a `.gitkeep`. Don't delete it: the loaders call `readdirSync` on those folders and crash if they are missing.
 - `tsc` never deletes old output, so after removing or renaming a command, run `npm run clean` before `compile`. Otherwise the stale `.js` in `build/` is still loaded and registered.
 - Commands are registered **globally** with a single `PUT Routes.applicationCommands(...)`. That call replaces everything, so if a command file fails to load, the command is removed from Discord.
-- The SQLite path is `path.join(__dirname, '..', 'database', 'database.sqlite')`. A dev run uses `src/database/database.sqlite` and a compiled run uses `build/src/database/database.sqlite`, which are **two different databases**. `tsc` does not copy the file across.
+- The SQLite path is `database/database.sqlite` under the **current working directory**, like `config.yaml`. Dev and compiled runs from the same directory share it. Keep it out of `build/`: `npm run clean` deletes that folder.
 
 ### Interaction routing
 
