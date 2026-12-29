@@ -47,7 +47,7 @@ export default class ExtendedClient extends Client {
   commandManager = new CommandManager(this);
 
   database = SQLize.getInstance(
-    path.join(__dirname, '..', 'database', 'database.sqlite'),
+    path.join(process.cwd(), 'database', 'database.sqlite'),
   );
 
   async initialize(): Promise<void> {

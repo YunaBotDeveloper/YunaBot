@@ -102,7 +102,7 @@ npm run clean && npm run compile
 node build/src/index.js
 ```
 
-> Development and production use different SQLite files: `src/database/database.sqlite` and `build/src/database/database.sqlite`.
+> The SQLite file is `database/database.sqlite` in the directory you run the bot from, created on first start. Development and production runs from the same directory share it.
 
 ---
 
