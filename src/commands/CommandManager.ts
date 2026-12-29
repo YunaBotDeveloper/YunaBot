@@ -3,6 +3,7 @@ import {Command} from './Command';
 import {ContextMenuCommand} from './ContextMenuCommand';
 import * as path from 'path';
 import * as fs from 'fs';
+import {inspect} from 'util';
 import {REST, Routes} from 'discord.js';
 import Config from '../config/Config';
 import Log4TS from '../logger/Log4TS';
@@ -11,6 +12,7 @@ export class CommandManager {
   private client: ExtendedClient;
   private slashCommands: Command[];
   private contextMenuCommands: ContextMenuCommand[];
+  private failedFiles: string[] = [];
   private rest: REST;
   private logger: Log4TS;
 
@@ -58,6 +60,16 @@ export class CommandManager {
           this.loadCommandFile(itemPath, item, undefined);
         }
       }
+    }
+
+    // The PUT below replaces the whole list, so a partial one would remove the
+    // failed commands from Discord.
+    if (this.failedFiles.length) {
+      this.logger.error(
+        'Commands not registered, Discord keeps the previous list. ' +
+          `Fix: ${this.failedFiles.join(', ')}`,
+      );
+      return;
     }
 
     const allCommands = [
@@ -112,7 +124,8 @@ export class CommandManager {
         );
       }
     } catch (e) {
-      this.logger.error(e);
+      this.failedFiles.push(fileName);
+      this.logger.error(`Failed to load ${fileName}: ${inspect(e)}`);
     }
   }
 

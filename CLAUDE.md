@@ -38,7 +38,7 @@ Features are being rebuilt from scratch on top of the framework. So far there is
 - Commands, events and models are found with `fs.readdirSync(__dirname/...)` + `require()`, and both `.ts` and `.js` files match. The same code therefore runs under Bun (from `src/`) and under Node (from `build/src/`). Nothing is registered by hand.
 - `CommandManager` walks `src/commands/impl/{slashes,menus}/{category}/`. The category folder name becomes `command.category` (slash commands only). A file's default export must be a class extending `Command` or `ContextMenuCommand`, and it is instantiated with no arguments. `impl/slashes/`, `impl/menus/` and `database/models/` contain a `.gitkeep`. Don't delete it: the loaders call `readdirSync` on those folders and crash if they are missing.
 - `tsc` never deletes old output, so after removing or renaming a command, run `npm run clean` before `compile`. Otherwise the stale `.js` in `build/` is still loaded and registered.
-- Commands are registered **globally** with a single `PUT Routes.applicationCommands(...)`. That call replaces everything, so if a command file fails to load, the command is removed from Discord.
+- Commands are registered **globally** with a single `PUT Routes.applicationCommands(...)`. That call replaces everything, so if any command file throws while loading, `CommandManager` skips the call and Discord keeps the previous list.
 - The SQLite path is `database/database.sqlite` under the **current working directory**, like `config.yaml`. Dev and compiled runs from the same directory share it. Keep it out of `build/`: `npm run clean` deletes that folder.
 
 ### Interaction routing
